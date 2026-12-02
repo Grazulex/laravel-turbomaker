@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Grazulex\LaravelTurbomaker\Schema;
 
+use Grazulex\LaravelTurbomaker\Support\PhpCode;
 use InvalidArgumentException;
 
 final class Relationship
@@ -123,7 +124,7 @@ final class Relationship
         $foreignKey = $this->foreignKey ?? mb_strtolower($this->name).'_id';
         $referencedTable = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::pluralStudly(class_basename($this->model)));
 
-        return "            \$table->foreignId('{$foreignKey}')->constrained('{$referencedTable}');";
+        return '            $table->foreignId('.PhpCode::string($foreignKey).')->constrained('.PhpCode::string($referencedTable).');';
     }
 
     /**
@@ -133,7 +134,9 @@ final class Relationship
     {
         $definition = $this->getModelDefinition();
 
-        return "    public function {$this->name}()\n    {\n        {$definition}\n    }";
+        $method = PhpCode::identifier($this->name, 'relationship name');
+
+        return "    public function {$method}()\n    {\n        {$definition}\n    }";
     }
 
     /**
@@ -145,11 +148,11 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpCode::string($this->foreignKey);
         }
 
         if (! in_array($this->localKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->localKey}'";
+            $params[] = PhpCode::string($this->localKey);
         }
 
         return 'return $this->belongsTo('.implode(', ', $params).');';
@@ -164,11 +167,11 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpCode::string($this->foreignKey);
         }
 
         if (! in_array($this->localKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->localKey}'";
+            $params[] = PhpCode::string($this->localKey);
         }
 
         return 'return $this->hasOne('.implode(', ', $params).');';
@@ -183,11 +186,11 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpCode::string($this->foreignKey);
         }
 
         if (! in_array($this->localKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->localKey}'";
+            $params[] = PhpCode::string($this->localKey);
         }
 
         return 'return $this->hasMany('.implode(', ', $params).');';
@@ -202,22 +205,22 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->pivotTable, [null, '', '0'], true)) {
-            $params[] = "'{$this->pivotTable}'";
+            $params[] = PhpCode::string($this->pivotTable);
         }
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpCode::string($this->foreignKey);
         }
 
         if (! in_array($this->localKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->localKey}'";
+            $params[] = PhpCode::string($this->localKey);
         }
 
         $definition = 'return $this->belongsToMany('.implode(', ', $params).')';
 
         // Add pivot fields
         if ($this->pivotFields !== []) {
-            $pivotFields = "'".implode("', '", $this->pivotFields)."'";
+            $pivotFields = implode(', ', array_map(fn ($field): string => PhpCode::string((string) $field), $this->pivotFields));
             $definition .= "\n            ->withPivot([{$pivotFields}])";
         }
 
@@ -237,7 +240,7 @@ final class Relationship
         $params = [];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpCode::string($this->foreignKey);
         }
 
         return 'return $this->morphTo('.implode(', ', $params).');';
@@ -256,7 +259,7 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpCode::string($this->foreignKey);
         }
 
         return 'return $this->morphOne('.implode(', ', $params).');';
@@ -275,7 +278,7 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpCode::string($this->foreignKey);
         }
 
         return 'return $this->morphMany('.implode(', ', $params).');';
@@ -286,6 +289,9 @@ final class Relationship
      */
     private function formatModelClass(string $modelClass): string
     {
+        // Only class names can be written in front of ::class
+        PhpCode::className(str_replace('\\\\', '\\', $modelClass), 'related model');
+
         // If it already starts with a backslash, return as is
         if (str_starts_with($modelClass, '\\')) {
             return $modelClass;

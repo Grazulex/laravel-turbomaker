@@ -169,8 +169,8 @@ final class TurboMakeCommand extends Command
         $route = Str::kebab(Str::plural($name));
         $instructions->addInstruction(
             'route_registration',
-            'Add resource routes to your routes/web.php or routes/api.php:',
-            "Route::resource('{$route}', \\App\\Http\\Controllers\\{$name}Controller::class);"
+            'Add resource routes to your routes/web.php (the generated controllers do not check who is logged in):',
+            "Route::resource('{$route}', \\App\\Http\\Controllers\\{$name}Controller::class)->middleware('auth');"
         );
 
         $stepNumber = 1;

@@ -9,7 +9,9 @@ use Grazulex\LaravelModelschema\Schema\ModelSchema;
 use Grazulex\LaravelModelschema\Services\Generation\GenerationService;
 use Grazulex\LaravelTurbomaker\Exceptions\FilesAlreadyExistException;
 use Grazulex\LaravelTurbomaker\Schema\Schema;
+use Grazulex\LaravelTurbomaker\Support\PhpCode;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * Adapter to bridge TurboMaker and ModelSchema Enterprise
@@ -36,6 +38,8 @@ final class ModelSchemaGenerationAdapter
      */
     public function generateAll(string $name, array $options = [], ?Schema $turboSchema = null): array
     {
+        $this->assertValidNames($name, $options);
+
         // Store the schema for use in generation methods
         $this->currentSchema = $turboSchema;
 
@@ -90,6 +94,8 @@ final class ModelSchemaGenerationAdapter
      */
     public function generate(string $name, string $type, array $options = [], ?Schema $turboSchema = null): array
     {
+        $this->assertValidNames($name, $options);
+
         $modelSchema = $this->convertToModelSchema($name, $turboSchema);
         $modelSchemaOptions = $this->mapOptions($options);
 
@@ -103,6 +109,8 @@ final class ModelSchemaGenerationAdapter
      */
     public function generateMultiple(string $name, array $generators, array $options = [], ?Schema $turboSchema = null): array
     {
+        $this->assertValidNames($name, $options);
+
         $modelSchema = $this->convertToModelSchema($name, $turboSchema);
         $modelSchemaOptions = $this->mapOptions($options);
 
@@ -144,6 +152,23 @@ final class ModelSchemaGenerationAdapter
         $options['write_files'] = false;
 
         return $this->generateAll($name, $options, $turboSchema);
+    }
+
+    /**
+     * The module name and the related models become class names and file names:
+     * they must be plain PHP identifiers (no path separators, quotes or spaces)
+     *
+     * @throws InvalidArgumentException
+     */
+    private function assertValidNames(string $name, array $options): void
+    {
+        PhpCode::identifier($name, 'module name');
+
+        foreach (['belongs_to', 'has_many', 'has_one'] as $key) {
+            foreach ((array) ($options[$key] ?? []) as $relation) {
+                PhpCode::identifier((string) $relation, 'related model name');
+            }
+        }
     }
 
     /**
@@ -803,7 +828,7 @@ final class ModelSchemaGenerationAdapter
             foreach ($this->currentSchema->fields as $field) {
                 // Exclude timestamps and id fields from fillable
                 if (! in_array($field->name, ['id', 'created_at', 'updated_at', 'deleted_at'])) {
-                    $fillableFields[] = "'{$field->name}'";
+                    $fillableFields[] = PhpCode::string($field->name);
                 }
             }
         }
@@ -819,14 +844,15 @@ final class ModelSchemaGenerationAdapter
         $casts = [];
         if ($this->currentSchema instanceof Schema && $this->currentSchema->fields !== []) {
             foreach ($this->currentSchema->fields as $field) {
+                $key = PhpCode::string($field->name);
                 if ($field->type === 'boolean') {
-                    $casts[] = "'{$field->name}' => 'boolean'";
+                    $casts[] = "{$key} => 'boolean'";
                 } elseif ($field->type === 'json') {
-                    $casts[] = "'{$field->name}' => 'array'";
+                    $casts[] = "{$key} => 'array'";
                 } elseif ($field->type === 'decimal') {
-                    $casts[] = "'{$field->name}' => 'decimal:2'";
+                    $casts[] = "{$key} => 'decimal:2'";
                 } elseif (in_array($field->type, ['date', 'datetime', 'timestamp'])) {
-                    $casts[] = "'{$field->name}' => 'datetime'";
+                    $casts[] = "{$key} => 'datetime'";
                 }
             }
         }
@@ -943,12 +969,12 @@ final class {$modelName} extends Model
         $fieldDefinitions = '';
         if ($this->currentSchema instanceof Schema && $this->currentSchema->fields !== []) {
             foreach ($this->currentSchema->fields as $field) {
-                $fieldDefinitions .= "\n            \$table->{$field->getMigrationDefinition()}('{$field->name}'";
+                $fieldDefinitions .= "\n            \$table->{$field->getMigrationDefinition()}(".PhpCode::string($field->name);
 
                 // Handle special cases for field types with multiple parameters
                 if ($field->type === 'decimal' && isset($field->attributes['precision']) && isset($field->attributes['scale'])) {
-                    $precision = $field->attributes['precision'];
-                    $scale = $field->attributes['scale'];
+                    $precision = (int) $field->attributes['precision'];
+                    $scale = (int) $field->attributes['scale'];
                     $fieldDefinitions .= ", {$precision}, {$scale}";
                 } elseif ($field->length) {
                     // Add length if specified for other field types
@@ -973,7 +999,7 @@ final class {$modelName} extends Model
                 if ($relationship->type === 'belongsTo') {
                     // Generate foreignId for belongsTo relationships
                     $foreignKey = $relationship->foreignKey ?? $relationship->name.'_id';
-                    $fieldDefinitions .= "\n            \$table->foreignId('{$foreignKey}');";
+                    $fieldDefinitions .= "\n            \$table->foreignId(".PhpCode::string($foreignKey).');';
                 }
             }
         }
@@ -982,7 +1008,7 @@ final class {$modelName} extends Model
         if (! empty($options['belongs_to'])) {
             foreach ($options['belongs_to'] as $relation) {
                 $foreignKey = mb_strtolower($relation).'_id';
-                $fieldDefinitions .= "\n            \$table->foreignId('{$foreignKey}');";
+                $fieldDefinitions .= "\n            \$table->foreignId(".PhpCode::string($foreignKey).');';
             }
         }
 
@@ -1152,7 +1178,7 @@ class {$modelName}Resource extends JsonResource
 
                 // Generate appropriate faker data based on field type
                 $fakerMethod = $this->getFakerMethodForField($field);
-                $factoryDefinitions[] = "            '{$field->name}' => {$fakerMethod}";
+                $factoryDefinitions[] = '            '.PhpCode::string($field->name)." => {$fakerMethod}";
             }
         }
 
@@ -1539,6 +1565,8 @@ use App\Models\\{$modelName};
 /**
  * {$modelName}Policy
  * Generated by ModelSchema Enterprise Fragment Architecture
+ *
+ * Every ability is denied until you write its rule.
  */
 class {$modelName}Policy
 {
@@ -1547,7 +1575,8 @@ class {$modelName}Policy
      */
     public function viewAny(User \$user): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 
     /**
@@ -1555,7 +1584,8 @@ class {$modelName}Policy
      */
     public function view(User \$user, {$modelName} \$model): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 
     /**
@@ -1563,7 +1593,8 @@ class {$modelName}Policy
      */
     public function create(User \$user): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 
     /**
@@ -1571,7 +1602,8 @@ class {$modelName}Policy
      */
     public function update(User \$user, {$modelName} \$model): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 
     /**
@@ -1579,7 +1611,8 @@ class {$modelName}Policy
      */
     public function delete(User \$user, {$modelName} \$model): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 }
 ";
@@ -2050,7 +2083,7 @@ class Unique{$modelName}Rule implements ValidationRule
             case 'enum':
                 // For enum fields, we should use one of the predefined values
                 if (isset($field->attributes['values']) && is_array($field->attributes['values'])) {
-                    $values = array_map(fn ($v): string => "'{$v}'", $field->attributes['values']);
+                    $values = array_map(fn ($v): string => PhpCode::string((string) $v), $field->attributes['values']);
 
                     return '$this->faker->randomElement(['.implode(', ', $values).'])';
                 }
@@ -2137,8 +2170,8 @@ declare(strict_types=1);
 
         // Create proper fillable array content (without brackets for template insertion)
         if ($fillableFields !== []) {
-            $fillableContent = "'".implode("', '", $fillableFields)."'";
-            $fillableArray = "['".implode("', '", $fillableFields)."']";
+            $fillableContent = implode(', ', array_map(fn ($field): string => PhpCode::string((string) $field), $fillableFields));
+            $fillableArray = "[{$fillableContent}]";
         } else {
             // Fallback to default fillable fields when no schema is available
             $fillableContent = "'name'";

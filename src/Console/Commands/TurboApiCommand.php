@@ -142,8 +142,8 @@ final class TurboApiCommand extends Command
         $route = Str::kebab(Str::plural($name));
         $instructions->addInstruction(
             'route_registration',
-            'Add API routes to your routes/api.php:',
-            "Route::apiResource('{$route}', \\App\\Http\\Controllers\\{$name}Controller::class);"
+            'Add API routes to your routes/api.php (the generated controllers do not check who is logged in):',
+            "Route::apiResource('{$route}', \\App\\Http\\Controllers\\Api\\{$name}Controller::class)->middleware('auth:sanctum');"
         );
 
         $stepNumber = 1;

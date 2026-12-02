@@ -39,8 +39,8 @@ final class PostGenerationInstructions
     {
         $this->addInstruction(
             'route_registration',
-            'Add resource routes to your routes/web.php or routes/api.php:',
-            "Route::resource('{$routeName}', \\App\\Http\\Controllers\\{$routeName}Controller::class);"
+            'Add resource routes to your routes/web.php (the generated controllers do not check who is logged in):',
+            "Route::resource('{$routeName}', \\App\\Http\\Controllers\\{$routeName}Controller::class)->middleware('auth');"
         );
     }
 

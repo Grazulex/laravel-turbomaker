@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Grazulex\LaravelTurbomaker\Schema\FieldTypes;
 
 use Grazulex\LaravelTurbomaker\Schema\Field;
+use Grazulex\LaravelTurbomaker\Support\PhpCode;
 
 /**
  * Legacy FieldType Stub
@@ -38,10 +39,11 @@ final class FieldTypeStub
      */
     public function getFullMigrationDefinition(Field $field): string
     {
-        $definition = "\$table->{$this->type}('{$field->name}')";
+        $column = PhpCode::string($field->name);
+        $definition = "\$table->{$this->type}({$column})";
 
         if ($field->length !== null && $field->length !== 0) {
-            $definition = "\$table->{$this->type}('{$field->name}', {$field->length})";
+            $definition = "\$table->{$this->type}({$column}, {$field->length})";
         }
 
         if ($field->nullable) {
@@ -49,8 +51,7 @@ final class FieldTypeStub
         }
 
         if ($field->default !== null) {
-            $defaultValue = is_string($field->default) ? "'{$field->default}'" : $field->default;
-            $definition .= "->default({$defaultValue})";
+            $definition .= '->default('.PhpCode::scalar($field->default).')';
         }
 
         if ($field->unique) {
@@ -112,8 +113,7 @@ final class FieldTypeStub
 
         // Add default if specified
         if ($field->default !== null) {
-            $defaultValue = is_string($field->default) ? "'{$field->default}'" : $field->default;
-            $modifiers[] = "default({$defaultValue})";
+            $modifiers[] = 'default('.PhpCode::scalar($field->default).')';
         }
 
         // Add unique if specified

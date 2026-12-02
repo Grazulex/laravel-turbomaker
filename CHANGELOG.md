@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v2.8.0] - 2026-12-02
+
+### Added
+
+- `turbo:schema import` creates a schema from an existing database table.
+
+### Security
+
+- Schema values (field names, defaults, foreign keys, enum values) are written as escaped PHP literals in generated files; module, related model, relation and trait names must be valid PHP identifiers, and a module name can no longer write outside `app/`.
+- Generated policies deny by default (`false`), and route examples add `auth` / `auth:sanctum` middleware.
+
+### Upgrade notes
+
+- Boolean defaults are written `true`/`false`; a non-scalar default throws `InvalidArgumentException`.
+
 ## [v2.5.1] - 2026-10-17
 
 ### Fixed

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Grazulex\LaravelTurbomaker\Schema;
 
+use Grazulex\LaravelTurbomaker\Support\PhpCode;
+
 final class Schema
 {
     /**
@@ -206,7 +208,7 @@ final class Schema
 
         // Add custom traits from options
         foreach ($this->options['traits'] ?? [] as $trait) {
-            $traits[] = "use {$trait};";
+            $traits[] = 'use '.PhpCode::className((string) $trait, 'trait').';';
         }
 
         return $traits;
@@ -225,7 +227,7 @@ final class Schema
 
         // Add custom trait names from options
         foreach ($this->options['traits'] ?? [] as $trait) {
-            $uses[] = class_basename($trait);
+            $uses[] = class_basename(PhpCode::className((string) $trait, 'trait'));
         }
 
         return $uses;
@@ -286,7 +288,7 @@ final class Schema
             return '';
         }
 
-        return "\n        '".implode("',\n        '", $fillable)."',\n    ";
+        return "\n        ".implode(",\n        ", array_map(fn ($field): string => PhpCode::string((string) $field), $fillable)).",\n    ";
     }
 
     /**
@@ -298,7 +300,7 @@ final class Schema
 
         $lines = [];
         foreach ($casts as $field => $cast) {
-            $lines[] = "        '{$field}' => '{$cast}',";
+            $lines[] = '        '.PhpCode::string((string) $field).' => '.PhpCode::string($cast).',';
         }
 
         // Add default timestamps if enabled
@@ -339,10 +341,11 @@ final class Schema
             $modifiers = $field->getMigrationModifiers();
 
             // Build the base column definition
+            $column = PhpCode::string($field->name);
             if ($field->length && in_array($field->type, ['string', 'char'])) {
-                $columnDef = "\$table->{$type}('{$field->name}', {$field->length})";
+                $columnDef = "\$table->{$type}({$column}, {$field->length})";
             } else {
-                $columnDef = "\$table->{$type}('{$field->name}')";
+                $columnDef = "\$table->{$type}({$column})";
             }
 
             // Add modifiers
@@ -388,7 +391,7 @@ final class Schema
 
         foreach ($this->fields as $field) {
             if ($field->isFillable() && $definition = $field->getFactoryDefinition()) {
-                $definitions[] = "            '{$field->name}' => {$definition},";
+                $definitions[] = '            '.PhpCode::string($field->name)." => {$definition},";
             }
         }
 
@@ -404,8 +407,7 @@ final class Schema
         $storeRules = $this->getStoreValidationRules();
 
         foreach ($storeRules as $field => $fieldRules) {
-            $rulesArray = "'".implode("', '", $fieldRules)."'";
-            $rules[] = "            '{$field}' => [{$rulesArray}],";
+            $rules[] = $this->validationRuleLine((string) $field, $fieldRules);
         }
 
         return implode("\n", $rules);
@@ -420,8 +422,7 @@ final class Schema
         $updateRules = $this->getUpdateValidationRules();
 
         foreach ($updateRules as $field => $fieldRules) {
-            $rulesArray = "'".implode("', '", $fieldRules)."'";
-            $rules[] = "            '{$field}' => [{$rulesArray}],";
+            $rules[] = $this->validationRuleLine((string) $field, $fieldRules);
         }
 
         return implode("\n", $rules);
@@ -436,7 +437,7 @@ final class Schema
 
         foreach ($this->fields as $field) {
             if ($field->isFillable()) {
-                $fields[] = "            '{$field->name}' => \$this->{$field->name},";
+                $fields[] = '            '.PhpCode::string($field->name).' => '.PhpCode::thisProperty($field->name).',';
             }
         }
 
@@ -466,5 +467,15 @@ final class Schema
         $uses = $this->getModelUses();
 
         return implode(', ', $uses);
+    }
+
+    /**
+     * One "'field' => ['rule', ...]," line of a generated FormRequest
+     */
+    private function validationRuleLine(string $field, array $fieldRules): string
+    {
+        $rulesArray = implode(', ', array_map(fn ($rule): string => PhpCode::string((string) $rule), $fieldRules));
+
+        return '            '.PhpCode::string($field)." => [{$rulesArray}],";
     }
 }

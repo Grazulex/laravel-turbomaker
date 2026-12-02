@@ -18,15 +18,17 @@ final class TurboSchemaCommand extends Command
     private const EXPORT_FORMATS = ['openapi', 'json'];
 
     protected $signature = 'turbo:schema 
-                            {action : Action to perform (list|create|show|validate|diff|optimize|export|clear-cache)}
-                            {name? : Schema name (required for create, show, validate, diff, export)}
+                            {action : Action to perform (list|create|show|validate|diff|optimize|export|import|clear-cache)}
+                            {name? : Schema name (required for create, show, validate, diff, export; optional for import)}
                             {target? : Target schema for diff comparison}
                             {--fields= : Field definitions for create action}
                             {--template= : Use a template (basic|ecommerce|blog)}
                             {--force : Overwrite existing schema file (or export file)}
                             {--strategy= : Optimization strategy (standard|lazy|streaming)}
                             {--format= : Output format for diff (text|json|yaml) or export (openapi|json)}
-                            {--output= : File to write the export to (printed to the console when omitted)}';
+                            {--output= : File to write the export to (printed to the console when omitted)}
+                            {--table= : Database table to import the schema from (import action)}
+                            {--connection= : Database connection to read the table from (import action)}';
 
     protected $description = 'Manage TurboMaker schemas with ModelSchema enterprise features';
 
@@ -52,6 +54,7 @@ final class TurboSchemaCommand extends Command
             'diff' => $this->diffSchemas(),
             'optimize' => $this->optimizeSchema(),
             'export' => $this->exportSchema(),
+            'import' => $this->importSchema(),
             'clear-cache' => $this->clearCache(),
             default => $this->invalidAction($action),
         };
@@ -285,9 +288,76 @@ final class TurboSchemaCommand extends Command
     private function invalidAction(string $action): int
     {
         $this->error("Invalid action: {$action}");
-        $this->line('Available actions: list, create, show, validate, diff, optimize, export, clear-cache');
+        $this->line('Available actions: list, create, show, validate, diff, optimize, export, import, clear-cache');
 
         return Command::FAILURE;
+    }
+
+    /**
+     * Generate a YAML schema from the columns, indexes and foreign keys of an existing table
+     */
+    private function importSchema(): int
+    {
+        $table = $this->option('table');
+
+        if (! is_string($table) || mb_trim($table) === '') {
+            $this->error('The --table option is required for import action');
+            $this->line('Usage: php artisan turbo:schema import --table=posts');
+
+            return Command::FAILURE;
+        }
+
+        $table = mb_trim($table);
+        $connection = $this->option('connection');
+        $connection = is_string($connection) && $connection !== '' ? $connection : null;
+
+        $name = $this->argument('name');
+        $name = is_string($name) && $name !== ''
+            ? $name
+            : \Illuminate\Support\Str::studly(\Illuminate\Support\Str::singular(\Illuminate\Support\Str::afterLast($table, '.')));
+
+        $schemaPath = config('turbomaker.schemas.path', resource_path('schemas'));
+        $extension = config('turbomaker.schemas.extension', '.schema.yml');
+        $filePath = $schemaPath.'/'.\Illuminate\Support\Str::snake($name).$extension;
+
+        if (file_exists($filePath) && ! $this->option('force')) {
+            $this->error("Schema '{$name}' already exists. Use --force to overwrite.");
+
+            return Command::FAILURE;
+        }
+
+        $importer = new \Grazulex\LaravelTurbomaker\Schema\TableSchemaImporter();
+
+        try {
+            $schemaData = $importer->import($table, $connection);
+        } catch (Exception $e) {
+            $this->error("Failed to import table '{$table}': {$e->getMessage()}");
+
+            return Command::FAILURE;
+        }
+
+        $yamlContent = \Symfony\Component\Yaml\Yaml::dump($schemaData, 4, 2, \Symfony\Component\Yaml\Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
+
+        if (! is_dir($schemaPath)) {
+            mkdir($schemaPath, 0755, true);
+        }
+
+        file_put_contents($filePath, $yamlContent);
+
+        $this->info("✅ Schema '{$name}' imported from table '{$table}'");
+        $this->line("📄 File: {$filePath}");
+        $this->line('Fields: '.count($schemaData['fields']).', Relations: '.count($schemaData['relationships']));
+
+        $warnings = $importer->warnings();
+        if ($warnings !== []) {
+            $this->newLine();
+            $this->warn('⚠️  Not imported:');
+            foreach ($warnings as $warning) {
+                $this->line("  - {$warning}");
+            }
+        }
+
+        return Command::SUCCESS;
     }
 
     /**

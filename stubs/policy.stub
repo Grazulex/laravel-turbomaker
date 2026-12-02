@@ -11,26 +11,31 @@ final class {{ policy_class }}
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 
     public function view(User $user, {{ class }} ${{ model_variable }}): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 
     public function create(User $user): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 
     public function update(User $user, {{ class }} ${{ model_variable }}): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 
     public function delete(User $user, {{ class }} ${{ model_variable }}): bool
     {
-        return true;
+        // TODO: allow the users who may perform this action
+        return false;
     }
 }

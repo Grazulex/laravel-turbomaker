@@ -30,7 +30,7 @@ With a single command, you can scaffold complete modules (models, migrations, co
 - **⚡ One-command scaffolding** – Generate a full CRUD or API module instantly
 - **📋 Schema-based generation** – Define models with YAML schemas for complex projects
 - **📦 Complete structure** – Models, controllers, migrations, requests, resources, views & tests
-- **🔒 Security ready** – Generates Policies and authentication hooks out of the box
+- **🔒 Policies** – Generates deny-by-default Policies for you to fill in
 - **🧪 Built-in testing** – Pest tests automatically generated for each action
 - **🔌 Extensible field types** – 65+ built-in types + create custom field types
 - **⚙️ Advanced generators** – Actions, Services, Rules, Observers for clean architecture
@@ -83,7 +83,7 @@ php artisan turbo:make Product --schema=Product
 ```bash
 php artisan turbo:api Product --tests --policies
 ```
-Generates API-only components (no views) with authentication and authorization.
+Generates API-only components (no views). The generated controllers and requests do not check authentication or authorization: register the routes behind an `auth` middleware and add your own checks (for example `Gate::authorize()` with the generated policy).
 
 ### Add Relationships
 ```bash
@@ -205,7 +205,7 @@ php artisan turbo:make Product --schema=Product
 ```bash
 php artisan turbo:api Product --tests --policies
 ```
-Generates API-only components (no views) with authentication and authorization.
+Generates API-only components (no views). The generated controllers and requests do not check authentication or authorization: register the routes behind an `auth` middleware and add your own checks (for example `Gate::authorize()` with the generated policy).
 
 ### Add Relationships
 ```bash

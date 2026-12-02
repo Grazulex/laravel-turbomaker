@@ -108,3 +108,20 @@ it('refuses related model names that are not PHP identifiers', function (): void
 
     expect(File::exists(app_path('Models/SafeGuard.php')))->toBeFalse();
 });
+
+it('generates deny-by-default policies and route instructions behind auth', function (): void {
+    $this->artisan('turbo:make', ['name' => 'SafeGuard', '--policies' => true])
+        ->expectsOutputToContain("Route::resource('safe-guards', \\App\\Http\\Controllers\\SafeGuardController::class)->middleware('auth');")
+        ->assertExitCode(0);
+
+    $policy = File::get(app_path('Policies/SafeGuardPolicy.php'));
+
+    expect(mb_substr_count($policy, 'return false;'))->toBe(5)
+        ->and($policy)->not->toContain('return true;');
+});
+
+it('prints API route instructions behind auth:sanctum', function (): void {
+    $this->artisan('turbo:api', ['name' => 'SafeGuard'])
+        ->expectsOutputToContain("Route::apiResource('safe-guards', \\App\\Http\\Controllers\\Api\\SafeGuardController::class)->middleware('auth:sanctum');")
+        ->assertExitCode(0);
+});

@@ -39,6 +39,7 @@ final class CommandRegistrationTest extends TestCase
         // Check that expected options exist
         $this->assertTrue($definition->hasOption('api'));
         $this->assertTrue($definition->hasOption('views'));
+        $this->assertTrue($definition->hasOption('form'));
         $this->assertTrue($definition->hasOption('policies'));
         $this->assertTrue($definition->hasOption('factory'));
         $this->assertTrue($definition->hasOption('seeder'));

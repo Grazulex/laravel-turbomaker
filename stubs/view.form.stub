@@ -1,0 +1,3 @@
+{{-- {{ studly_name }} form fields, shared by the create and edit views. --}}
+{{-- The record being edited is read from $model; leave it out on the create view. --}}
+{{ form_fields }}

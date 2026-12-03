@@ -1,0 +1,27 @@
+@extends('layouts.app')
+
+@section('content')
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">Edit {{ studly_name }}</div>
+                <div class="card-body">
+                    <form method="POST" action="{{ route('{{ plural_kebab }}.update', $model) }}">
+                        @csrf
+                        @method('PUT')
+
+                        @include('{{ snake_name }}._form', ['model' => $model])
+
+                        <div class="form-group mb-3">
+                            <button type="submit" class="btn btn-primary">Update {{ studly_name }}</button>
+                            <a href="{{ route('{{ plural_kebab }}.index') }}" class="btn btn-secondary">Cancel</a>
+                            <a href="{{ route('{{ plural_kebab }}.show', $model) }}" class="btn btn-info">View</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

@@ -9,6 +9,7 @@ use Grazulex\LaravelModelschema\Schema\ModelSchema;
 use Grazulex\LaravelModelschema\Services\Generation\GenerationService;
 use Grazulex\LaravelTurbomaker\Exceptions\FilesAlreadyExistException;
 use Grazulex\LaravelTurbomaker\Schema\Schema;
+use Grazulex\LaravelTurbomaker\Support\BladeFormBuilder;
 use Grazulex\LaravelTurbomaker\Support\PhpCode;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -196,6 +197,16 @@ final class ModelSchemaGenerationAdapter
             ];
         }
 
+        // Neither is the form partial, built from the schema fields
+        if ($options['forms'] ?? false) {
+            $results['forms'] = [
+                'metadata' => [
+                    'generator' => 'TurboMaker',
+                    'type' => 'forms',
+                ],
+            ];
+        }
+
         // File names follow the requested model name, as the command always did
         foreach ($results as $type => $result) {
             $results[$type]['metadata'] = array_merge($result['metadata'] ?? [], [
@@ -288,6 +299,7 @@ final class ModelSchemaGenerationAdapter
             'actions' => $turboOptions['generate_actions'] ?? $turboOptions['actions'] ?? false,
             'rules' => $turboOptions['generate_rules'] ?? $turboOptions['rules'] ?? false,
             'views' => $turboOptions['generate_views'] ?? $turboOptions['views'] ?? false,
+            'forms' => $turboOptions['generate_forms'] ?? $turboOptions['forms'] ?? false,
             'force' => $turboOptions['force'] ?? false,
             'enhanced' => true, // Use ModelSchema enterprise features
             'api_only' => $turboOptions['api_only'] ?? false,
@@ -525,10 +537,27 @@ final class ModelSchemaGenerationAdapter
                 $viewTypes = ['index', 'create', 'edit', 'show'];
                 foreach ($viewTypes as $viewType) {
                     $viewPath = "{$viewBasePath}/{$viewType}{$viewExtension}";
-                    $viewContent = $this->generateViewFromStub($modelName, $viewType);
+                    // With the form partial, the create and edit views include it
+                    $viewContent = $this->formsRequested($options) && in_array($viewType, ['create', 'edit'], true)
+                        ? $this->generateFormViewFromStub($modelName, "view.{$viewType}.form")
+                        : $this->generateViewFromStub($modelName, $viewType);
                     $this->writeFile($options, $viewPath, $viewContent);
                     $filePaths[] = $viewPath;
                 }
+                break;
+
+            case 'forms':
+                // Generate the form partial shared by the create and edit views
+                $formPath = $this->configuredPath('views', Str::snake($modelName).'/_form'.$this->getViewExtension());
+                $this->ensureDirectoryExists(dirname($formPath));
+
+                $formContent = str_replace(
+                    ['{{ form_fields }}', '{{form_fields}}'],
+                    (new BladeFormBuilder())->build($this->currentSchema, array_values((array) ($options['belongs_to'] ?? []))),
+                    $this->generateFormViewFromStub($modelName, 'view.form')
+                );
+                $this->writeFile($options, $formPath, $formContent);
+                $filePaths[] = $formPath;
                 break;
 
             default:
@@ -802,6 +831,9 @@ final class ModelSchemaGenerationAdapter
                     $this->configuredPath('views', "{$viewFolder}/edit{$viewExtension}"),
                     $this->configuredPath('views', "{$viewFolder}/show{$viewExtension}"),
                 ];
+
+            case 'forms':
+                return [$this->configuredPath('views', Str::snake($modelName).'/_form'.$this->getViewExtension())];
 
             default:
                 return [];
@@ -2242,6 +2274,30 @@ declare(strict_types=1);
         }
 
         $stubContent = file_get_contents($stubPath);
+
+        return $this->processViewStub($stubContent, $modelName);
+    }
+
+    /**
+     * Whether the form partial is part of the generation
+     */
+    private function formsRequested(array $options): bool
+    {
+        return (bool) ($options['generate_forms'] ?? $options['forms'] ?? false);
+    }
+
+    /**
+     * Generate a form view (view.form, view.create.form, view.edit.form) from its stub
+     *
+     * A stub published in resources/stubs/turbomaker takes precedence over the package one.
+     */
+    private function generateFormViewFromStub(string $modelName, string $stub): string
+    {
+        $stubContent = $this->getCustomStub($stub);
+
+        if ($stubContent === null || $stubContent === '') {
+            $stubContent = (string) file_get_contents(__DIR__.'/../../stubs/'.$stub.'.stub');
+        }
 
         return $this->processViewStub($stubContent, $modelName);
     }

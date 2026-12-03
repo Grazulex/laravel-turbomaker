@@ -35,6 +35,8 @@ return [
         'generate_services' => env('TURBOMAKER_GENERATE_SERVICES', false),
         'generate_rules' => env('TURBOMAKER_GENERATE_RULES', false),
         'generate_observers' => env('TURBOMAKER_GENERATE_OBSERVERS', false),
+        // Blade form partial built from the schema fields (turbo:make --form)
+        'generate_forms' => env('TURBOMAKER_GENERATE_FORMS', false),
     ],
 
     /*
@@ -124,6 +126,9 @@ return [
             'view_create' => 'view.create.stub',
             'view_edit' => 'view.edit.stub',
             'view_show' => 'view.show.stub',
+            'view_form' => 'view.form.stub',
+            'view_create_form' => 'view.create.form.stub',
+            'view_edit_form' => 'view.edit.form.stub',
         ],
     ],
 

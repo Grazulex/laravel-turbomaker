@@ -141,6 +141,9 @@ final class ModuleGenerator
             // Views generation
             'views' => $options['generate_views'] ?? $options['views'] ?? false,
 
+            // Blade form partial built from the schema fields
+            'forms' => $options['generate_forms'] ?? $options['forms'] ?? false,
+
             // Enterprise features
             'force' => $options['force'] ?? false,
             'enhanced' => true, // Always use ModelSchema enterprise features

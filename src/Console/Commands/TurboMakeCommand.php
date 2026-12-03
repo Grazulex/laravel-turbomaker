@@ -18,6 +18,7 @@ final class TurboMakeCommand extends Command
                             {--fields= : Quick field definition (e.g., "name:string,email:email:unique")}
                             {--api : Generate API resources only}
                             {--views : Generate views}
+                            {--form : Generate a Blade form partial built from the schema fields}
                             {--policies : Generate policies}
                             {--factory : Generate factory}
                             {--seeder : Generate seeder}
@@ -109,6 +110,7 @@ final class TurboMakeCommand extends Command
         return [
             'api_only' => $this->option('api'),
             'generate_views' => $this->option('views') || ! $this->option('api'),
+            'generate_forms' => $this->option('form') || config('turbomaker.defaults.generate_forms', false),
             'generate_policies' => $this->option('policies') || config('turbomaker.defaults.generate_policies', false),
             'generate_factory' => $this->option('factory') || config('turbomaker.defaults.generate_factory', true),
             'generate_seeder' => $this->option('seeder') || config('turbomaker.defaults.generate_seeder', false),

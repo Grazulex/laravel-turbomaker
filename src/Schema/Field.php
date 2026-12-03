@@ -38,6 +38,11 @@ final class Field
             $attributes['scale'] = $config['scale'];
         }
 
+        // Keep the allowed values of enum and set fields ("values" next to "type")
+        if (! isset($attributes['values']) && is_array($config['values'] ?? null)) {
+            $attributes['values'] = $config['values'];
+        }
+
         return new self(
             name: $name,
             type: $config['type'] ?? 'string',

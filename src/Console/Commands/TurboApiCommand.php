@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Grazulex\LaravelTurbomaker\Console\Commands;
 
 use Exception;
+use Grazulex\LaravelTurbomaker\Console\Concerns\DisplaysDryRun;
 use Grazulex\LaravelTurbomaker\Generators\ModuleGenerator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 final class TurboApiCommand extends Command
 {
+    use DisplaysDryRun;
+
     protected $signature = 'turbo:api 
                             {name : The name of the module to generate API for}
                             {--relationships= : Define relationships (format: "user:belongsTo,posts:hasMany")}
@@ -25,7 +28,8 @@ final class TurboApiCommand extends Command
                             {--belongs-to=* : Add belongs-to relationships}
                             {--has-many=* : Add has-many relationships}
                             {--has-one=* : Add has-one relationships}
-                            {--force : Overwrite existing files}';
+                            {--force : Overwrite existing files}
+                            {--dry-run : List the files that would be created or overwritten, without writing anything}';
 
     protected $description = 'Scaffold only API Resources & Controllers for a Laravel module';
 
@@ -44,6 +48,18 @@ final class TurboApiCommand extends Command
 
         $this->info("🚀 TurboMaker: Generating API module for {$name}...");
         $this->newLine();
+
+        if ($this->option('dry-run')) {
+            try {
+                $this->displayDryRun($this->generator->plan($name, $options));
+
+                return Command::SUCCESS;
+            } catch (Exception $e) {
+                $this->error("❌ Error planning API module: {$e->getMessage()}");
+
+                return Command::FAILURE;
+            }
+        }
 
         try {
             $generated = $this->generator->generate($name, $options);

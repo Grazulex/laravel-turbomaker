@@ -15,6 +15,12 @@ use Grazulex\LaravelTurbomaker\Schema\Schema;
  */
 final class ModuleGenerator
 {
+    public const PLAN_CREATE = 'create';
+
+    public const PLAN_OVERWRITE = 'overwrite';
+
+    public const PLAN_EXISTS = 'exists';
+
     private ModelSchemaGenerationAdapter $adapter;
 
     public function __construct(?ModelSchemaGenerationAdapter $adapter = null)
@@ -51,6 +57,41 @@ final class ModuleGenerator
         $options['write_files'] = true;
 
         return $this->generateWithModelSchema($name, $options, $schema);
+    }
+
+    /**
+     * List the files a generation would write, without writing anything
+     *
+     * Each file gets a status:
+     *  - PLAN_CREATE: the file does not exist yet and would be created
+     *  - PLAN_OVERWRITE: the file exists and would be overwritten ($options['force'] is true)
+     *  - PLAN_EXISTS: the file exists and, without $options['force'], the generation
+     *    would stop with a FilesAlreadyExistException before writing anything
+     *
+     * Migrations always get PLAN_CREATE: their file name is timestamped.
+     *
+     * @return array<string, list<array{path: string, status: string}>> Files grouped by type
+     */
+    public function plan(string $name, array $options = [], ?Schema $schema = null): array
+    {
+        $options['write_files'] = false;
+        $force = (bool) ($options['force'] ?? false);
+
+        $plan = [];
+
+        foreach ($this->generateWithModelSchema($name, $options, $schema) as $type => $paths) {
+            foreach ($paths as $path) {
+                $status = self::PLAN_CREATE;
+
+                if ($type !== 'migration' && file_exists($path)) {
+                    $status = $force ? self::PLAN_OVERWRITE : self::PLAN_EXISTS;
+                }
+
+                $plan[$type][] = ['path' => $path, 'status' => $status];
+            }
+        }
+
+        return $plan;
     }
 
     /**

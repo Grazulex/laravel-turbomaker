@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Grazulex\LaravelTurbomaker\Console\Commands;
 
 use Exception;
+use Grazulex\LaravelTurbomaker\Console\Concerns\DisplaysDryRun;
 use Grazulex\LaravelTurbomaker\Exceptions\FilesAlreadyExistException;
 use Grazulex\LaravelTurbomaker\Generators\ModuleGenerator;
 use Illuminate\Console\Command;
@@ -12,6 +13,8 @@ use Illuminate\Support\Str;
 
 final class TurboMakeCommand extends Command
 {
+    use DisplaysDryRun;
+
     protected $signature = 'turbo:make 
                             {name : The name of the module to generate}
                             {--schema= : Schema file path, name, or inline definition}
@@ -32,7 +35,8 @@ final class TurboMakeCommand extends Command
                             {--has-one=* : Add has-one relationships}
                             {--optimize : Enable ModelSchema optimization (lazy loading, streaming)}
                             {--fragments : Use fragment-based generation}
-                            {--force : Overwrite existing files}';
+                            {--force : Overwrite existing files}
+                            {--dry-run : List the files that would be created or overwritten, without writing anything}';
 
     protected $description = 'Generate a complete Laravel module with ModelSchema enterprise features. Supports schema-based generation with optimization.';
 
@@ -75,6 +79,18 @@ final class TurboMakeCommand extends Command
         }
 
         $this->newLine();
+
+        if ($this->option('dry-run')) {
+            try {
+                $this->displayDryRun($this->generator->plan($name, $options, $schema));
+
+                return Command::SUCCESS;
+            } catch (Exception $e) {
+                $this->error("❌ Failed to plan module: {$e->getMessage()}");
+
+                return Command::FAILURE;
+            }
+        }
 
         try {
             // Use generateWithFiles to ensure actual file creation for CLI usage

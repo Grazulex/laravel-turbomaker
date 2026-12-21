@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Require `grazulex/laravel-modelschema` `^1.8`: the 1.7.x releases have two medium-severity advisories and are no longer allowed.
+
 ## [v2.8.0] - 2026-12-02
 
 ### Added
